@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VideoNPC: Agentic Navigation for Long-Video Understanding</title>
+  <meta name="description" content="VideoNPC is an agentic navigation framework with multimodal memory and model predictive retrieval control for long-video understanding.">
+  <meta name="author" content="Wei-Yao Wang, Kazuya Tateishi, Takashi Shibuya, Shusuke Takahashi, Yuki Mitsufuji">
+  <meta property="og:title" content="VideoNPC: Agentic Navigation with Multimodal Memory and Predictive Control">
+  <meta property="og:description" content="Multimodal navigational memory and model predictive retrieval control for long-video understanding.">
+  <meta property="og:type" content="article">
+  <meta property="og:image" content="static/images/motivation.jpg">
+  <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="static/css/index.css">
+  <script src="static/js/index.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <nav class="site-nav" aria-label="Page">
+    <div class="container nav-inner">
+      <div class="site-brand">
+        <a href="#top">VideoNPC</a>
+      </div>
+      <div class="nav-links">
+        <a href="#abstract">Abstract</a>
+        <a href="#method">Method</a>
+        <a href="#demos">Demos</a>
+        <a href="#results">Results</a>
+        <a href="#bibtex">BibTeX</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main-content" tabindex="-1">
+    <section class="hero-dark">
+      <div class="hero-inner">
+        <h1 class="publication-title">VideoNPC: Agentic Navigation with Multimodal Memory and Predictive Control for Long-Video Understanding</h1>
+        <div class="publication-authors">
+          <span class="author-block"><a href="https://wywywang.github.io/" target="_blank" rel="noopener">Wei-Yao Wang</a><sup>*</sup>,</span>
+          <span class="author-block">Kazuya Tateishi,</span>
+          <span class="author-block">Takashi Shibuya,</span>
+          <span class="author-block">Shusuke Takahashi,</span>
+          <span class="author-block">Yuki Mitsufuji</span>
+        </div>
+        <div class="venue-line">
+          <strong>Sony Group Corporation</strong>
+        </div>
+        <p class="lead-note"><sup>*</sup>Project lead</p>
+        <div class="publication-links">
+          <a class="hero-link primary" href="#demos">Explore the demos</a>
+          <a class="hero-link" href="https://arxiv.org/abs/2611.35465">Read the paper</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="teaser-wrap">
+      <div class="teaser-frame">
+        <img src="static/images/motivation.jpg" width="1600" height="538" fetchpriority="high" alt="The bag changes hands. Following the first person misses the handoff, while checking later clips identifies who leaves with it.">
+      </div>
+      <p class="caption centered">
+        For “Who eventually leaves with the bag?”, a text memory and a greedy next action can follow the first person who picks the bag and miss the handoff.
+        VideoNPC keeps visual evidence in memory and compares look-ahead plans before it commits to the next retrieval.
+      </p>
+    </section>
+
+    <section class="section-tight section-alt" id="abstract">
+      <div class="container is-max-desktop has-text-centered">
+        <span class="section-kicker">Abstract</span>
+        <h2 class="title is-3">Find sparse evidence, then plan the next look</h2>
+        <div class="content prose centered">
+          <p>
+            Agentic long-video understanding asks a model to locate sparse evidence that may be minutes or hours apart.
+            Most video agents store the video as captions and pick the next tool call from the current step alone, without asking whether that call will still leave the question open.
+          </p>
+          <p>
+            VideoNPC is an agentic navigation framework with two parts.
+            A multimodal navigational memory indexes visual clips and captions in one embedding space and links them in a locator-concept-evidence graph, so the agent can match a moment directly and also follow an entity across distant clips.
+            Model predictive retrieval control (MPRC) proposes several tool plans, predicts what each plan would resolve and what it would leave unknown, and executes only the first action of the plan a verifier expects to help most.
+            On EgoSchema, LVBench, VideoMME, and LongVideoBench, VideoNPC achieves average relative accuracy gains of 5.4% over prior video agents and 7.8% over its strongest base model.
+          </p>
+        </div>
+        <div class="stats">
+          <div class="stat"><span class="num">85.2</span><span class="label">EgoSchema<br>validation</span></div>
+          <div class="stat"><span class="num">81.5</span><span class="label">LVBench<br>without subtitles</span></div>
+          <div class="stat"><span class="num">88.4</span><span class="label">VideoMME<br>long, without subtitles</span></div>
+          <div class="stat"><span class="num">86.2</span><span class="label">LongVideoBench<br>val, long</span></div>
+        </div>
+        <p class="table-note centered">Accuracy (%) for VideoNPC with GPT-6.1-Sol, without audio or subtitles.</p>
+      </div>
+    </section>
+
+    <section class="section-tight" id="method">
+      <div class="container is-max-desktop">
+        <span class="section-kicker">Method</span>
+        <h2 class="title is-3">Find the moments that decide the answer</h2>
+        <p class="method-intro">The evidence for a single question can be scattered across minutes or hours of footage. VideoNPC connects those moments and plans where to look next based on what each search is likely to reveal.</p>
+        <div class="method-components">
+          <section class="method-component">
+            <h3>Multimodal navigational memory</h3>
+            <p>VideoNPC indexes visual clips and captions in a shared embedding space, so a query can match details such as a brief nod or an object’s position. The locator-concept-evidence (LCE) graph links recurring people, objects, and events to the clips that show them and describes their role in each clip. This lets the agent follow the same bag across scenes, even after it changes hands.</p>
+          </section>
+          <section class="method-component">
+            <h3>Model predictive retrieval control</h3>
+            <p>VideoNPC considers several ways to gather evidence. A dynamics model predicts what each plan may uncover and which uncertainties would remain. A verifier weighs how much new evidence each plan may gather and whether that evidence could settle the question. The agent takes the first action of the selected plan and replans from the evidence it finds.</p>
+          </section>
+        </div>
+        <figure class="figure-frame">
+          <img src="static/images/method.jpg" width="2000" height="934" loading="lazy" decoding="async" alt="VideoNPC overview. Offline, a long video becomes a multimodal clip index and an LCE graph. Online, MPRC proposes trajectories, predicts their utility, and executes the first action of the selected plan.">
+          <figcaption class="caption">
+            VideoNPC builds its memory once per video. For each question, it repeatedly plans a retrieval, inspects the evidence, and updates its search.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section-tight section-alt" id="demos">
+      <div class="container">
+        <h2 class="title is-3">Explore the demo cases</h2>
+        <div class="content prose">
+          <p>
+            Each saved run follows VideoNPC from the question to its answer. Watch the agent score candidate plans, execute a tool, and inspect returned clips or frames. The timeline marks which parts of the source video the agent has examined.
+          </p>
+        </div>
+        <div class="tool-legend">
+          <span><i class="swatch-clip"></i>clip retrieval</span>
+          <span><i class="swatch-lce"></i>LCE retrieval</span>
+          <span><i class="swatch-ver"></i>visual verification</span>
+          <span><i class="swatch-ovw"></i>video overview</span>
+        </div>
+
+        <div class="case-browser">
+          <nav aria-label="Demo cases">
+            <ul class="case-list">
+              <li><a class="case-link" href="#case-lvbench">
+                <span class="case-benchmark">LVBench</span>
+                <span>After the Book Off visit</span>
+              </a></li>
+              <li><a class="case-link" href="#case-lvbench2">
+                <span class="case-benchmark">LVBench</span>
+                <span>The awards ceremony</span>
+              </a></li>
+              <li><a class="case-link" href="#case-videomme">
+                <span class="case-benchmark">VideoMME</span>
+                <span>The race finish</span>
+              </a></li>
+              <li><a class="case-link" href="#case-videomme2">
+                <span class="case-benchmark">VideoMME</span>
+                <span>A growing mountain</span>
+              </a></li>
+              <li><a class="case-link" href="#case-egoschema">
+                <span class="case-benchmark">EgoSchema</span>
+                <span>Cooking flatbread</span>
+              </a></li>
+              <li><a class="case-link" href="#case-egoschema2">
+                <span class="case-benchmark">EgoSchema</span>
+                <span>Assembling a baby swing</span>
+              </a></li>
+              <li><a class="case-link" href="#case-longvideobench">
+                <span class="case-benchmark">LongVideoBench</span>
+                <span>A gesture during a song</span>
+              </a></li>
+              <li><a class="case-link" href="#case-longvideobench2">
+                <span class="case-benchmark">LongVideoBench</span>
+                <span>The man in the white shirt</span>
+              </a></li>
+            </ul>
+          </nav>
+          <div class="case-panels">
+            <article class="example-card" id="case-lvbench" aria-labelledby="question-lvbench">
+              <p class="case-benchmark">LVBench</p>
+              <h3 id="question-lvbench">Which event happens after the Book Off visit?</h3>
+              <p class="case-description">Clip retrieval anchors the Book Off visit, then the coin-locker scene. Visual verification checks the COIN-LOCKER sign before the agent answers.</p>
+              <video controls playsinline preload="none" width="1920" height="1080"
+                poster="static/examples/lvbench_poster.jpg" aria-labelledby="question-lvbench">
+                <source src="static/examples/lvbench_video.mp4" type="video/mp4">
+              </video>
+              <div class="case-actions">
+                <a href="static/examples/figures/lvbench_figure.pdf">Case figure (PDF)</a>
+                <a href="static/examples/lvbench_video.mp4">Open video (MP4)</a>
+              </div>
+              <details class="case-answer">
+                <summary>Answer</summary>
+                <p>(B) Find a coin-locker</p>
+              </details>
+            </article>
+
+            <article class="example-card" id="case-lvbench2" aria-labelledby="question-lvbench2">
+              <p class="case-benchmark">LVBench</p>
+              <h3 id="question-lvbench2">Which of these awards is actually presented?</h3>
+              <p class="case-description">A video overview narrows the ceremony. Clip retrieval hits a “Best Women’s Player” graphic, and two visual checks correct it to the on-screen title.</p>
+              <video controls playsinline preload="none" width="1920" height="1080"
+                poster="static/examples/lvbench2_poster.jpg" aria-labelledby="question-lvbench2">
+                <source src="static/examples/lvbench2_video.mp4" type="video/mp4">
+              </video>
+              <div class="case-actions">
+                <a href="static/examples/figures/lvbench2_figure.pdf">Case figure (PDF)</a>
+                <a href="static/examples/lvbench2_video.mp4">Open video (MP4)</a>
+              </div>
+              <details class="case-answer">
+                <summary>Answer</summary>
+                <p>(B) Best Middle East Club</p>
+              </details>
+            </article>
+
+            <article class="example-card" id="case-videomme" aria-labelledby="question-videomme">
+              <p class="case-benchmark">VideoMME</p>
+              <h3 id="question-videomme">Which statement about this race is true?</h3>
+              <p class="case-description">Overview and clip retrieval find the finish. LCE links the finish-line events, and visual checks confirm the first two athletes cross together.</p>
+              <video controls playsinline preload="none" width="1920" height="1080"
+                poster="static/examples/videomme_poster.jpg" aria-labelledby="question-videomme">
+                <source src="static/examples/videomme_video.mp4" type="video/mp4">
+              </video>
+              <div class="case-actions">
+                <a href="static/examples/figures/videomme_figure.pdf">Case figure (PDF)</a>
+                <a href="static/examples/videomme_video.mp4">Open video (MP4)</a>
+              </div>
+              <details class="case-answer">
+                <summary>Answer</summary>
+                <p>(C) The first and second place simultaneously reached the finish line.</p>
+              </details>
+            </article>
+
+            <article class="example-card" id="case-videomme2" aria-labelledby="question-videomme2">
+              <p class="case-benchmark">VideoMME</p>
+              <h3 id="question-videomme2">What evidence shows the mountain is still growing?</h3>
+              <p class="case-description">Clip retrieval finds the rift narration. LCE follows the mountain-growth concept to the mineral springs, and visual verification checks the bubbles and the lava.</p>
+              <video controls playsinline preload="none" width="1920" height="1080"
+                poster="static/examples/videomme2_poster.jpg" aria-labelledby="question-videomme2">
+                <source src="static/examples/videomme2_video.mp4" type="video/mp4">
+              </video>
+              <div class="case-actions">
+                <a href="static/examples/figures/videomme2_figure.pdf">Case figure (PDF)</a>
+                <a href="static/examples/videomme2_video.mp4">Open video (MP4)</a>
+              </div>
+              <details class="case-answer">
+                <summary>Answer</summary>
+                <p>(D) The bubbles in water.</p>
+              </details>
+            </article>
+
+            <article class="example-card" id="case-egoschema" aria-labelledby="question-egoschema">
+              <p class="case-benchmark">EgoSchema</p>
+              <h3 id="question-egoschema">Which two sub-steps matter in this cooking video?</h3>
+              <p class="case-description">Clip retrieval finds batter going into the pan. Later visual checks confirm the cook flips the flatbread, which is the second critical step.</p>
+              <video controls playsinline preload="none" width="1920" height="1080"
+                poster="static/examples/egoschema_poster.jpg" aria-labelledby="question-egoschema">
+                <source src="static/examples/egoschema_video.mp4" type="video/mp4">
+              </video>
+              <div class="case-actions">
+                <a href="static/examples/figures/egoschema_figure.pdf">Case figure (PDF)</a>
+                <a href="static/examples/egoschema_video.mp4">Open video (MP4)</a>
+              </div>
+              <details class="case-answer">
+                <summary>Answer</summary>
+                <p>(B) Dropping the dough into the frying pan and turning the dough over.</p>
+              </details>
+            </article>
+
+            <article class="example-card" id="case-egoschema2" aria-labelledby="question-egoschema2">
+              <p class="case-benchmark">EgoSchema</p>
+              <h3 id="question-egoschema2">What else is C doing while assembling the baby swing chair?</h3>
+              <p class="case-description">Clip retrieval finds the chair work. LCE ties the chair to the baby and the woman at the table, and visual verification checks that C looks up to talk.</p>
+              <video controls playsinline preload="none" width="1920" height="1080"
+                poster="static/examples/egoschema2_poster.jpg" aria-labelledby="question-egoschema2">
+                <source src="static/examples/egoschema2_video.mp4" type="video/mp4">
+              </video>
+              <div class="case-actions">
+                <a href="static/examples/figures/egoschema2_figure.pdf">Case figure (PDF)</a>
+                <a href="static/examples/egoschema2_video.mp4">Open video (MP4)</a>
+              </div>
+              <details class="case-answer">
+                <summary>Answer</summary>
+                <p>(B) C was also talking to a woman while assembling the baby swing chair.</p>
+              </details>
+            </article>
+
+            <article class="example-card" id="case-longvideobench" aria-labelledby="question-longvideobench">
+              <p class="case-benchmark">LongVideoBench</p>
+              <h3 id="question-longvideobench">What changes once the lyric “our rise up good God good God” appears?</h3>
+              <p class="case-description">Clip retrieval locates the lyric on screen, then visual verification compares the man’s hand movements before and during the line.</p>
+              <video controls playsinline preload="none" width="1920" height="1080"
+                poster="static/examples/longvideobench_poster.jpg" aria-labelledby="question-longvideobench">
+                <source src="static/examples/longvideobench_video.mp4" type="video/mp4">
+              </video>
+              <div class="case-actions">
+                <a href="static/examples/figures/longvideobench_figure.pdf">Case figure (PDF)</a>
+                <a href="static/examples/longvideobench_video.mp4">Open video (MP4)</a>
+              </div>
+              <details class="case-answer">
+                <summary>Answer</summary>
+                <p>(C) Holding a lyric book changes to tightly holding the woman’s hand.</p>
+              </details>
+            </article>
+
+            <article class="example-card" id="case-longvideobench2" aria-labelledby="question-longvideobench2">
+              <p class="case-benchmark">LongVideoBench</p>
+              <h3 id="question-longvideobench2">Where else does the man in the white shirt appear?</h3>
+              <p class="case-description">Clip retrieval identifies the companion in a checkered shirt. LCE follows the man in the white shirt across scenes, and visual verification checks where he reappears.</p>
+              <video controls playsinline preload="none" width="1920" height="1080"
+                poster="static/examples/longvideobench2_poster.jpg" aria-labelledby="question-longvideobench2">
+                <source src="static/examples/longvideobench2_video.mp4" type="video/mp4">
+              </video>
+              <div class="case-actions">
+                <a href="static/examples/figures/longvideobench2_figure.pdf">Case figure (PDF)</a>
+                <a href="static/examples/longvideobench2_video.mp4">Open video (MP4)</a>
+              </div>
+              <details class="case-answer">
+                <summary>Answer</summary>
+                <p>(A) In front of a car</p>
+              </details>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-tight" id="results">
+      <div class="container">
+        <div class="has-text-centered">
+          <span class="section-kicker">Results</span>
+          <h2 class="title is-3">VideoNPC vs. VLMs and video agents</h2>
+          <p class="caption centered">Accuracy (%), with the best score in each column highlighted. VideoNPC was evaluated without audio or subtitles.</p>
+        </div>
+
+        <h3 class="title is-5 mt-6" id="long-video-benchmarks">Long-video benchmarks</h3>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="long-video-benchmarks">
+          <table class="results" aria-labelledby="long-video-benchmarks">
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>EgoSchema</th>
+                <th>LVBench</th>
+                <th>VideoMME</th>
+                <th>LongVideoBench</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="group"><td colspan="5">Commercial VLMs</td></tr>
+              <tr><td>Gemini-2.5-Pro</td><td>72.2</td><td>67.4</td><td>82.4</td><td>69.8</td></tr>
+              <tr><td>Gemini-3.1-Pro</td><td>76.4</td><td>78.2</td><td>80.3</td><td>77.0</td></tr>
+              <tr><td>GPT-5</td><td>73.8</td><td>59.8</td><td>68.4</td><td>61.8</td></tr>
+              <tr><td>GPT-6.1-Sol</td><td>82.4</td><td>74.7</td><td>82.3</td><td>77.5</td></tr>
+              <tr class="group"><td colspan="5">Open-source VLMs</td></tr>
+              <tr><td>mPLUG-Owl3</td><td>—</td><td>43.5</td><td>50.1</td><td>59.8</td></tr>
+              <tr><td>InternVideo3</td><td>76.6</td><td>55.7</td><td>73.8</td><td>66.8</td></tr>
+              <tr><td>Qwen2.5-VL-72B</td><td>76.2</td><td>47.3</td><td>72.6</td><td>65.9</td></tr>
+              <tr><td>Qwen3-VL-30B-A3B</td><td>—</td><td>67.7</td><td>79.2</td><td>—</td></tr>
+              <tr><td>LLaVA-OV-2</td><td>—</td><td>55.5</td><td>76.3</td><td>66.9</td></tr>
+              <tr><td>AdaReTaKe</td><td>—</td><td>53.3</td><td>73.5</td><td>67.0</td></tr>
+              <tr class="group"><td colspan="5">Agentic / training-free</td></tr>
+              <tr><td>VideoAgent</td><td>63.2</td><td>29.3</td><td>46.4</td><td>—</td></tr>
+              <tr><td>VideoTree</td><td>67.0</td><td>28.8</td><td>54.2</td><td>—</td></tr>
+              <tr><td>DVD (o3 + GPT-4.1)</td><td>76.6</td><td>74.2</td><td>67.3</td><td>71.6</td></tr>
+              <tr><td>LensWalk (o3 + GPT-4.1)</td><td>74.8</td><td>66.8</td><td>70.0</td><td>69.9</td></tr>
+              <tr><td>VideoARM (o3 + GPT-4.1)</td><td>78.2</td><td>79.7</td><td>75.3</td><td>73.7</td></tr>
+              <tr><td>VideoSeek (GPT-5)</td><td>—</td><td>68.4</td><td>70.1</td><td>63.5</td></tr>
+              <tr><td>WorldMM (GPT-5)</td><td>—</td><td>61.9</td><td>76.6</td><td>—</td></tr>
+              <tr><td>MERIT (GPT-5)</td><td>—</td><td>71.8</td><td>77.7</td><td>—</td></tr>
+              <tr class="ours"><td>VideoNPC (o3 + GPT-4.1)</td><td>80.0</td><td>80.6</td><td>86.9</td><td>78.4</td></tr>
+              <tr class="ours"><td>VideoNPC (GPT-6.1-Sol)</td><td class="best">85.2</td><td class="best">81.5</td><td class="best">88.4</td><td class="best">86.2</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">The evaluation uses 500 EgoSchema validation questions, 1,549 LVBench questions, 900 VideoMME long-split questions, and 564 LongVideoBench long validation questions. The main results are averaged over three seeds.</p>
+
+        <section class="ablation-studies" aria-labelledby="ablation-title">
+          <h3 class="title is-5" id="ablation-title">Ablations and additional experiments</h3>
+          <p class="experiment-units">Benchmark scores are accuracy percentages.</p>
+          <div class="experiment-carousel">
+            <button class="experiment-arrow previous" type="button" id="previous-experiment"
+              aria-label="Previous experiment" aria-controls="experiment-panels" hidden></button>
+            <div class="experiment-track" id="experiment-panels">
+              <article class="experiment-panel" aria-labelledby="what-each-piece-contributes">
+                <h4 id="what-each-piece-contributes">Memory and predictive planning</h4>
+                <p class="experiment-description">Visual embeddings, the LCE graph, and predictive planning each contribute to accuracy. The full system achieves the highest score on all four benchmarks with o3 + GPT-4.1. Removing LCE also disables LCE retrieval.</p>
+                <div class="table-wrap" tabindex="0" role="region" aria-labelledby="what-each-piece-contributes">
+                  <table class="results" aria-labelledby="what-each-piece-contributes">
+                    <thead>
+                      <tr>
+                        <th scope="col">Embedder</th>
+                        <th scope="col">Memory</th>
+                        <th scope="col">MPRC</th>
+                        <th scope="col">EgoSchema</th>
+                        <th scope="col">LVBench</th>
+                        <th scope="col">VideoMME</th>
+                        <th scope="col">LongVideoBench</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr><th scope="row">Text</th><td>none</td><td>off</td><td>75.2</td><td>74.7</td><td>76.0</td><td>73.5</td></tr>
+                      <tr><th scope="row">Text + visual</th><td>none</td><td>off</td><td>75.6</td><td>76.4</td><td>80.6</td><td>75.6</td></tr>
+                      <tr><th scope="row">Text + visual</th><td>MERIT</td><td>off</td><td>76.0</td><td>76.3</td><td>81.4</td><td>77.0</td></tr>
+                      <tr><th scope="row">Text + visual</th><td>LCE</td><td>off</td><td>78.4</td><td>76.8</td><td>83.6</td><td>77.2</td></tr>
+                      <tr><th scope="row">Text + visual</th><td>none</td><td>on</td><td>79.2</td><td>78.5</td><td>82.1</td><td>77.7</td></tr>
+                      <tr class="ours"><th scope="row">Text + visual</th><td>LCE</td><td>on</td><td class="best">80.0</td><td class="best">80.6</td><td class="best">86.9</td><td class="best">78.4</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="experiment-panel" aria-labelledby="how-far-mprc-looks-ahead">
+                <h4 id="how-far-mprc-looks-ahead">How far MPRC looks ahead</h4>
+                <p class="experiment-description">K is the number of candidate trajectories and S is the planning horizon. The default (3, 2) has the highest accuracy among the tested settings, gaining 3.8 percentage points over direct reason-then-act with 1.2 additional tool calls per question on average.</p>
+                <div class="table-wrap" tabindex="0" role="region" aria-labelledby="how-far-mprc-looks-ahead">
+                  <table class="results" aria-labelledby="how-far-mprc-looks-ahead">
+                    <thead>
+                      <tr><th scope="col">Configuration</th><th scope="col">LVBench</th><th scope="col">Tool calls / question</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><th scope="row">Without MPRC</th><td>76.8</td><td>11.1</td></tr>
+                      <tr><th scope="row">K = 1, S = 1</th><td>77.4</td><td>10.0</td></tr>
+                      <tr><th scope="row">K = 1, S = 2</th><td>78.9</td><td>10.3</td></tr>
+                      <tr><th scope="row">K = 3, S = 1</th><td>78.8</td><td>9.5</td></tr>
+                      <tr class="ours"><th scope="row">K = 3, S = 2</th><td class="best">80.6</td><td>12.3</td></tr>
+                      <tr><th scope="row">K = 3, S = 2, no dynamics model</th><td>79.5</td><td>11.7</td></tr>
+                      <tr><th scope="row">K = 3, S = 2, joint dynamics and verifier</th><td>78.9</td><td>11.4</td></tr>
+                      <tr><th scope="row">K = 3, S = 3</th><td>80.2</td><td>12.8</td></tr>
+                      <tr><th scope="row">K = 5, S = 2</th><td>80.1</td><td>14.0</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="experiment-panel" aria-labelledby="embedding-modalities">
+                <h4 id="embedding-modalities">Embedding modalities</h4>
+                <p class="experiment-description">Visual cues improve retrieval on both benchmarks. Adding synchronized audio raises accuracy to 81.3% on LVBench and 87.7% on VideoMME.</p>
+                <div class="table-wrap" tabindex="0" role="region" aria-labelledby="embedding-modalities">
+                  <table class="results" aria-labelledby="embedding-modalities">
+                    <thead>
+                      <tr><th scope="col">Embedder</th><th scope="col">Modalities</th><th scope="col">LVBench</th><th scope="col">VideoMME</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><th scope="row">text-embedding-3-large</th><td>Text</td><td>78.6</td><td>82.1</td></tr>
+                      <tr><th scope="row">OmniUE-7B</th><td>Text</td><td>78.3</td><td>82.5</td></tr>
+                      <tr class="ours"><th scope="row">OmniUE-7B</th><td>Text + visual</td><td>80.6</td><td>86.9</td></tr>
+                      <tr><th scope="row">OmniUE-7B</th><td>Text + visual + audio</td><td class="best">81.3</td><td class="best">87.7</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="experiment-panel" aria-labelledby="base-models">
+                <h4 id="base-models">Base models</h4>
+                <p class="experiment-description">Using GPT-6.1-Sol for the agent, tools, and MPRC gives the highest LVBench accuracy at 81.5%. The standard o3 + GPT-4.1 configuration reaches 80.6%.</p>
+                <div class="table-wrap" tabindex="0" role="region" aria-labelledby="base-models">
+                  <table class="results" aria-labelledby="base-models">
+                    <thead>
+                      <tr><th scope="col">Orchestrator</th><th scope="col">Tools and MPRC</th><th scope="col">LVBench</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr class="ours"><th scope="row">o3</th><td>GPT-4.1</td><td>80.6</td></tr>
+                      <tr><th scope="row">o3</th><td>GPT-5.4-mini</td><td>81.0</td></tr>
+                      <tr><th scope="row">o3</th><td>Qwen3-VL-8B</td><td>72.7</td></tr>
+                      <tr><th scope="row">GPT-6.1-Sol</th><td>GPT-4.1</td><td>80.8</td></tr>
+                      <tr><th scope="row">GPT-6.1-Sol</th><td>GPT-5.4-mini</td><td>80.8</td></tr>
+                      <tr><th scope="row">GPT-6.1-Sol</th><td>Qwen3-VL-8B</td><td>74.2</td></tr>
+                      <tr class="ours"><th scope="row">GPT-6.1-Sol</th><td>GPT-6.1-Sol</td><td class="best">81.5</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="experiment-panel" aria-labelledby="frame-density">
+                <h4 id="frame-density">Visual verification density</h4>
+                <p class="experiment-description">Increasing the number of sampled frames from 30 to 50 improves accuracy on all four benchmarks. The experiments use 50 frames by default to balance accuracy and inference cost.</p>
+                <figure class="figure-frame experiment-figure">
+                  <img src="static/images/frame-density.png" width="1200" height="514" loading="lazy" decoding="async"
+                    alt="Accuracy at 30, 50, 90, and 150 frames. EgoSchema scores 75.4, 80.0, 80.6, and 80.2. LVBench scores 76.9, 80.6, 77.2, and 79.8. VideoMME scores 83.6, 86.9, 85.6, and 86.0. LongVideoBench scores 75.3, 78.4, 77.8, and 78.2.">
+                </figure>
+              </article>
+
+              <article class="experiment-panel" aria-labelledby="step-budget">
+                <h4 id="step-budget">Retrieval step budget</h4>
+                <p class="experiment-description">Increasing the maximum budget from 5 to 15 steps improves accuracy across all four benchmarks. LongVideoBench gains the most, rising by 4.6 percentage points.</p>
+                <div class="table-wrap" tabindex="0" role="region" aria-labelledby="step-budget">
+                  <table class="results" aria-labelledby="step-budget">
+                    <thead>
+                      <tr><th scope="col">Step budget</th><th scope="col">EgoSchema</th><th scope="col">LVBench</th><th scope="col">VideoMME</th><th scope="col">LongVideoBench</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><th scope="row">5</th><td>76.4</td><td>79.0</td><td>85.5</td><td>73.8</td></tr>
+                      <tr><th scope="row">10</th><td>79.8</td><td>79.8</td><td>86.2</td><td>76.5</td></tr>
+                      <tr class="ours"><th scope="row">15</th><td class="best">80.0</td><td class="best">80.6</td><td class="best">86.9</td><td class="best">78.4</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="experiment-panel" aria-labelledby="clip-length">
+                <h4 id="clip-length">Clip length</h4>
+                <p class="experiment-description">Thirty-second clips improve accuracy on all four benchmarks and give the memory more context to connect recurring subjects and events.</p>
+                <div class="table-wrap" tabindex="0" role="region" aria-labelledby="clip-length">
+                  <table class="results" aria-labelledby="clip-length">
+                    <thead>
+                      <tr><th scope="col">Clip length (seconds)</th><th scope="col">EgoSchema</th><th scope="col">LVBench</th><th scope="col">VideoMME</th><th scope="col">LongVideoBench</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><th scope="row">5</th><td>79.6</td><td>78.2</td><td>83.5</td><td>77.4</td></tr>
+                      <tr class="ours"><th scope="row">30</th><td class="best">80.0</td><td class="best">80.6</td><td class="best">86.9</td><td class="best">78.4</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="experiment-panel" aria-labelledby="temporal-neighborhood">
+                <h4 id="temporal-neighborhood">Temporal neighborhood size</h4>
+                <p class="experiment-description">The temporal radius controls how many neighboring clips LCE retrieval considers on either side of an anchor. A radius of two gives the highest LVBench accuracy among the tested settings.</p>
+                <div class="table-wrap" tabindex="0" role="region" aria-labelledby="temporal-neighborhood">
+                  <table class="results" aria-labelledby="temporal-neighborhood">
+                    <thead>
+                      <tr><th scope="col">Radius (clips per side)</th><th scope="col">LVBench</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><th scope="row">0</th><td>79.7</td></tr>
+                      <tr><th scope="row">1</th><td>80.0</td></tr>
+                      <tr class="ours"><th scope="row">2</th><td class="best">80.6</td></tr>
+                      <tr><th scope="row">4</th><td>80.4</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="experiment-panel" aria-labelledby="locator-merging">
+                <h4 id="locator-merging">Locator merging threshold</h4>
+                <p class="experiment-description">Merging similar locator descriptions helps link evidence across clips. A similarity threshold of 0.8 gives 80.6% accuracy, a 0.5-point gain over disabling merging.</p>
+                <div class="table-wrap" tabindex="0" role="region" aria-labelledby="locator-merging">
+                  <table class="results" aria-labelledby="locator-merging">
+                    <thead>
+                      <tr><th scope="col">Similarity threshold</th><th scope="col">LVBench</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><th scope="row">0.6</th><td>80.5</td></tr>
+                      <tr class="ours"><th scope="row">0.8</th><td class="best">80.6</td></tr>
+                      <tr><th scope="row">1.0 (merging disabled)</th><td>80.1</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="experiment-panel" aria-labelledby="predicted-information">
+                <h4 id="predicted-information">Predicted information</h4>
+                <p class="experiment-description">The dynamics model helps the verifier by predicting the expected evidence, the uncertainty a retrieval targets, and the uncertainty that would remain. Including all three gives the highest LVBench accuracy.</p>
+                <div class="table-wrap" tabindex="0" role="region" aria-labelledby="predicted-information">
+                  <table class="results" aria-labelledby="predicted-information">
+                    <thead>
+                      <tr><th scope="col">Predicted components</th><th scope="col">LVBench</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><th scope="row">Expected evidence</th><td>79.8</td></tr>
+                      <tr><th scope="row">Targeted uncertainty</th><td>79.3</td></tr>
+                      <tr><th scope="row">Remaining uncertainty</th><td>79.9</td></tr>
+                      <tr><th scope="row">Evidence + targeted uncertainty</th><td>80.4</td></tr>
+                      <tr><th scope="row">Targeted + remaining uncertainty</th><td>80.1</td></tr>
+                      <tr class="ours"><th scope="row">Evidence + both uncertainties</th><td class="best">80.6</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="experiment-panel" aria-labelledby="lce-retrieval">
+                <h4 id="lce-retrieval">LCE retrieval routes</h4>
+                <p class="experiment-description">Combining nearby, associated, and multimodally similar clips gives 80.6% accuracy. Keeping all three routes and removing the concept labels lowers accuracy by 2.2 points.</p>
+                <div class="table-wrap" tabindex="0" role="region" aria-labelledby="lce-retrieval">
+                  <table class="results" aria-labelledby="lce-retrieval">
+                    <thead>
+                      <tr><th scope="col">LCE configuration</th><th scope="col">LVBench</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><th scope="row">Temporal</th><td>77.9</td></tr>
+                      <tr><th scope="row">Associative</th><td>78.2</td></tr>
+                      <tr><th scope="row">Multimodal</th><td>77.5</td></tr>
+                      <tr><th scope="row">Temporal + associative</th><td>79.7</td></tr>
+                      <tr><th scope="row">Associative + multimodal</th><td>78.8</td></tr>
+                      <tr><th scope="row">All routes, concept labels removed</th><td>78.4</td></tr>
+                      <tr class="ours"><th scope="row">All routes with concept labels</th><td class="best">80.6</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="experiment-panel" aria-labelledby="trajectory-rollouts">
+                <h4 id="trajectory-rollouts">Predicted vs. executed trajectories</h4>
+                <p class="experiment-description">Executing candidate trajectories improves LVBench accuracy by 1.2 points and uses 2.67× as many tool calls and 1.91× as much inference time as prediction. Costs per question are relative to the default dynamics model.</p>
+                <div class="table-wrap" tabindex="0" role="region" aria-labelledby="trajectory-rollouts">
+                  <table class="results" aria-labelledby="trajectory-rollouts">
+                    <thead>
+                      <tr><th scope="col">Trajectory evaluation</th><th scope="col">LVBench</th><th scope="col">Tool calls / question</th><th scope="col">Time / question</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><th scope="row">Without MPRC</th><td>76.8</td><td>0.90×</td><td>0.84×</td></tr>
+                      <tr><th scope="row">Without dynamics model</th><td>79.5</td><td>0.95×</td><td>0.94×</td></tr>
+                      <tr class="ours"><th scope="row">With dynamics model</th><td>80.6</td><td>1.00×</td><td>1.00×</td></tr>
+                      <tr><th scope="row">Real-environment rollouts</th><td class="best">81.8</td><td>2.67×</td><td>1.91×</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+            </div>
+            <button class="experiment-arrow next" type="button" id="next-experiment"
+              aria-label="Next experiment" aria-controls="experiment-panels" hidden></button>
+            <div class="experiment-dots" role="group" aria-label="Choose an experiment" hidden></div>
+            <p class="visually-hidden" role="status" id="experiment-status"></p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="section-tight section-alt" id="bibtex">
+      <div class="container is-max-desktop">
+        <span class="section-kicker">Cite this work</span>
+        <div class="bibtex-header">
+          <h2 class="title is-3">BibTeX</h2>
+          <button class="copy-bibtex-btn" id="copy-bibtex" type="button" hidden>Copy BibTeX</button>
+        </div>
+        <pre id="bibtex-code"><code>@misc{wang2026videonpc,
+  title  = {VideoNPC: Agentic Navigation with Multimodal Memory and Predictive Control for Long-Video Understanding},
+  author = {Wang, Wei-Yao and Tateishi, Kazuya and Shibuya, Takashi and Takahashi, Shusuke and Mitsufuji, Yuki},
+  year   = {2026},
+  eprint = {2611.35465},
+  archivePrefix = {arXiv},
+  primaryClass = {cs.CV}
+}</code></pre>
+        <p id="copy-status" class="copy-status" role="status"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="content has-text-centered">
+        <p>
+          Page layout follows the
+          <a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank" rel="noopener">Academic Project Page Template</a>,
+          adapted from <a href="https://nerfies.github.io" target="_blank" rel="noopener">Nerfies</a>.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>
